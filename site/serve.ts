@@ -1436,6 +1436,28 @@ async function saveVoicemailRecording(
   }
 }
 
+// ── The demo line must not keep the caller's voice ───────────────────────────
+// `record_start` is what makes the beep, so Telnyx records the message even on the demo line,
+// and the audio lands on our carrier account. No row is written here and the caller is told
+// "nothing was saved" — deleting the carrier's copy is what makes that sentence true rather
+// than merely reassuring. Fire-and-forget: a failed delete must never disturb the call.
+async function deleteTelnyxRecording(recordingId: string): Promise<void> {
+  try {
+    const res = await fetch(`${TELNYX}/recordings/${encodeURIComponent(recordingId)}`, {
+      method: "DELETE",
+      headers: th(),
+    });
+    if (res.ok || res.status === 404) {
+      console.log(`[Voicemail] demo-line recording ${recordingId} deleted from Telnyx — the caller was told nothing was saved`);
+    } else {
+      const body = await res.text().catch(() => "");
+      console.warn(`[Voicemail] could not delete demo-line recording ${recordingId} (HTTP ${res.status}): ${body.slice(0, 120)}`);
+    }
+  } catch (err) {
+    console.warn(`[Voicemail] could not delete demo-line recording ${recordingId}:`, String(err).slice(0, 120));
+  }
+}
+
 async function notifyOwnerOfVoicemail(orgId: string, callerNumber: string, fromNumber: string, lang: string, recordingUrl?: string): Promise<void> {
   const es = lang === "es";
   // Email is unconditional (the owner always learns a message was left); the text only goes
@@ -5456,6 +5478,8 @@ for (let attempt = 1; ; attempt++) {
               // row + owner alert) is now inside its own check, so a business call behaves
               // exactly as before and a demo call still stores nothing.
               forgetVoicemailRecording(cid); // the audio arrived — the 60 s backstop is done
+              // Demo line: drop the carrier's copy of the message (see deleteTelnyxRecording).
+              if (cs && cs.isDemo && recordingId) void deleteTelnyxRecording(recordingId);
               if (cs && recordingUrl) {
                 cs.voicemail = true; // this call was a voicemail, not a normal completion
                 if (cs.orgId && !cs.isDemo) {
