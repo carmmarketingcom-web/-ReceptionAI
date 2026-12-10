@@ -2931,6 +2931,44 @@ async function runCancellationSweep(): Promise<void> {
 }
 
 // ── Missed call auto-callback ─────────────────────────────────────────────
+// ── Auto-callback safety ─────────────────────────────────────────────────────
+// A number that belongs to one of our businesses (the demo line included) is never dialled back
+// automatically. On 2026-12-10 the demo line and a business line traded an automatic callback every
+// two minutes for half an hour: each side saw the other's callback as a missed call and called it
+// straight back, and the owner was emailed on every round. The loop only ends if we refuse to dial
+// our own numbers.
+async function isOwnPhoneNumber(phone: string): Promise<boolean> {
+  const dbUrl = process.env.DATABASE_URL;
+  if (!dbUrl || !phone) return false;
+  try {
+    const sql = neon(dbUrl);
+    const rows = await sql`SELECT 1 FROM phone_numbers WHERE phone_number = ${phone} LIMIT 1`;
+    return rows.length > 0;
+  } catch {
+    return false; // a read failure must never silence a legitimate callback
+  }
+}
+
+// Second belt: at most 3 automatic callbacks to one number an hour, and never twice inside five
+// minutes. A caller whose line forwards back into a receptionist cannot start a loop either.
+const recentAutoCallbacks = new Map<string, number[]>();
+function callbackRateAllows(phone: string): boolean {
+  const now = Date.now();
+  const hour = 60 * 60 * 1000;
+  const stamps = (recentAutoCallbacks.get(phone) || []).filter((t) => now - t < hour);
+  if (stamps.length >= 3) {
+    recentAutoCallbacks.set(phone, stamps);
+    return false;
+  }
+  if (stamps.length && now - stamps[stamps.length - 1] < 5 * 60 * 1000) {
+    recentAutoCallbacks.set(phone, stamps);
+    return false;
+  }
+  stamps.push(now);
+  recentAutoCallbacks.set(phone, stamps);
+  return true;
+}
+
 function scheduleCallback(cs: CallState): void {
   if (!cs.toNumber || !cs.callerNumber) return;
   const webhookUrl = `https://${process.env.HOST || "localhost:3000"}/api/telnyx/voice`;
@@ -2950,6 +2988,14 @@ function scheduleCallback(cs: CallState): void {
       return;
     }
     const lang = prefs?.preferredLanguage === "es" ? "es" : (cs.language || "en");
+    if (await isOwnPhoneNumber(cs.callerNumber)) {
+      console.log(`[Callback] skipped — ${String(cs.callerNumber).slice(-4)} is one of our own numbers`);
+      return;
+    }
+    if (!callbackRateAllows(cs.callerNumber)) {
+      console.log(`[Callback] skipped — too many automatic callbacks to ${String(cs.callerNumber).slice(-4)} this hour`);
+      return;
+    }
     const outboundCid = await dialOutbound(cs.callerNumber, cs.toNumber, webhookUrl);
     if (outboundCid) {
       pendingCallbacks.set(outboundCid, {
