@@ -5618,6 +5618,21 @@ for (let attempt = 1; ; attempt++) {
                 return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
               }
 
+              // ── One call, one state ───────────────────────────────
+              // A second `call.initiated` for a leg we already know is a duplicate delivery. More
+              // than one call-control app can be attached to a number and each sends its own event
+              // id, so the event-id dedupe above cannot catch it. Answering and greeting again also
+              // REBUILT the call state below at `phase: "language"`, throwing away the menu the
+              // caller was already in: their next keypress was answered with "Please press 1 for
+              // English, or 2 for Spanish" and press 9 could never reach the voicemail recorder
+              // (business line +17279101304, call xHJjdgEA 2026-12-10: "DTMF: 9" twice, no
+              // [Voicemail], no record_start). Answer once, greet once.
+              if (calls.has(cid) || callbackStates.has(cid) || reminderCallStates.has(cid)
+                  || transferStates.has(cid) || endedCalls.has(cid)) {
+                console.log(`[CALL] duplicate call.initiated for ${cid.slice(-8)} — this leg is already ${endedCalls.has(cid) ? "ended" : "in progress"}; not answered or greeted again`);
+                return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+              }
+
               // ── Regular inbound call ─────────────────────────────
               const org = await getOrgByPhoneNumber(toNumber);
               // Demo is decided by the NUMBER THAT WAS DIALED, not by a missing DB row: the
@@ -6145,6 +6160,7 @@ for (let attempt = 1; ; attempt++) {
               }
 
               // ── Language selection phase ────────────────────────
+              let answerInMenu = false;
               if (cs?.phase === "language") {
                 if (digit === "1") {
                   cs.language = "en";
@@ -6188,10 +6204,20 @@ for (let attempt = 1; ; attempt++) {
                     : buildGreetingLines(cs.orgName || DEMO_BRAND_NAME, "es", callerContextFor(cs));
                   armMenuListener(cid, greeting, "es");
                   await speakSpanishGreeting(cid, greeting);
+                } else if (digit === "3" || digit === "4" || digit === "5" || digit === "9") {
+                  // A MENU key pressed at the language prompt is a language choice and a menu
+                  // choice at once: the caller wants that option now. Answering "Please press 1
+                  // for English, or 2 for Spanish" threw the press away, so a caller who pressed 9
+                  // first never reached the voicemail recorder at all.
+                  cs.language = "en";
+                  cs.phase = "menu";
+                  cs.answered = true;
+                  answerInMenu = true;
+                  // No return: the menu below answers this same digit.
                 } else {
                   await speakOnly(cid, `Please press 1 for English, or 2 for Spanish.`, "en");
                 }
-                return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+                if (!answerInMenu) return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
               }
 
               // ── Reschedule phases ──────────────────────────
