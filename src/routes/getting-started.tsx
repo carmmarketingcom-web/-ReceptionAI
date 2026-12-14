@@ -11,7 +11,7 @@ const steps = [
   {
     num: 1,
     title: "Set your business hours",
-    desc: "Tell the AI when to answer calls. Outside these hours, callers will hear a voicemail message instead. Monday–Friday 9–5 is already set as the default.",
+    desc: "Tell the AI when to answer calls. These hours set when appointments can be booked — the AI still answers around the clock. Monday–Friday 9–5 is already set as the default.",
     link: "/dashboard/settings",
     linkText: "Go to Settings →",
   },

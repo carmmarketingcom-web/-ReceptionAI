@@ -246,7 +246,7 @@ function SettingsPage() {
       {/* ── Hours ─────────────────────────────────────────── */}
       <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
         <h2 className="text-sm font-semibold text-gray-900">Business Hours</h2>
-        <p className="mt-0.5 text-xs text-gray-500">When should the AI answer calls? Outside these hours, callers leave a voicemail.</p>
+        <p className="mt-0.5 text-xs text-gray-500">When should the AI answer calls? These hours set when appointments can be booked — the AI still answers around the clock.</p>
         <div className="mt-4 space-y-2">
           {WEEKDAYS.map((day) => (
             <div key={day} className="flex items-center gap-3 rounded-lg px-1 py-2">

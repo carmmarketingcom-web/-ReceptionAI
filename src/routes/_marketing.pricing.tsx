@@ -24,7 +24,7 @@ const tiers = [
     ],
     // Bullets that describe something not shipped yet — labelled inline so the
     // plan card can't be read as a promise of a feature that doesn't exist.
-    comingSoonKeys: ["pricing.starter.feature4"],
+    comingSoonKeys: [],
     popular: false,
     stripePaymentLink: "https://buy.stripe.com/6oU5kD6rW2C52Fd1D3aVa02",
     stripePriceId: "price_1TtXMGDqebBmBAbi165hKXK9",

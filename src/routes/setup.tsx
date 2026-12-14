@@ -365,7 +365,7 @@ function SetupPage() {
           {step === 2 && (
             <div>
               <h2 className="text-xl font-bold text-gray-900">When should the AI answer calls?</h2>
-              <p className="mt-1 text-sm text-gray-500">Outside these hours, callers will hear a voicemail message.</p>
+              <p className="mt-1 text-sm text-gray-500">These hours set when appointments can be booked. The AI still answers calls around the clock.</p>
               <div className="mt-5 space-y-1">
                 {WEEKDAYS.map((day) => (
                   <div key={day} className="flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-gray-50">

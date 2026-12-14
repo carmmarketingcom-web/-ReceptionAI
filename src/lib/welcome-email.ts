@@ -97,7 +97,7 @@ export function buildWelcomeEmail(input: WelcomeEmailInput): WelcomeEmail {
     "",
     // The four steps from the post-payment screen, in the same order. Nothing here promises a
     // number, a date or a launch time we cannot hold to — step 4 is us confirming with them.
-    "What happens next — the same four steps are the first screen you see after setup:",
+    "What happens next — four steps to go live:",
     "1. Tell us about your business — name, type, hours and services. About 5 minutes.",
     `2. Test it — call ${DEMO_LINE}, book something, and see the appointment on Schedule.`,
     "3. Add your team's transfer number — where a caller goes when they press 3. It lives in Settings.",
